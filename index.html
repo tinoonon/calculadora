@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora - NoWay Tunning</title>
+<style>
+  :root{
+    --bg:#000000;
+    --panel:#001F3F;
+    --accent:#0074D9;
+    --muted:#cfcfcf;
+    --card-shadow: 0 6px 18px rgba(0,0,0,0.6);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg), #001F3F 70%);color:var(--muted);}
+  .wrap{max-width:1200px;margin:28px auto;padding:24px;}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+  header h1{color:white;margin:0;font-size:22px;letter-spacing:1px;}
+  header p{margin:0;color:var(--muted);opacity:0.9}
+  .grid{display:grid;grid-template-columns:1fr 340px;gap:18px;}
+  .left{background:var(--panel);padding:18px;border-radius:10px;box-shadow:var(--card-shadow);min-height:520px;}
+  .right{background:transparent;padding:18px;}
+  .category{margin-bottom:14px;border-bottom:1px dashed rgba(255,255,255,0.04);padding-bottom:12px;}
+  .cat-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .cat-title h3{color:var(--accent);margin:0;font-size:15px;}
+  .items{display:grid;grid-template-columns:1fr 80px 70px;gap:10px;align-items:center;}
+  .item{display:contents;}
+  label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--muted)}
+  .price{font-weight:700;color:#fff;text-align:right;font-size:13px}
+  .qty{width:56px;padding:6px;border-radius:6px;background:#121212;border:1px solid rgba(255,255,255,0.03);color:var(--muted);text-align:center}
+  .controls{display:flex;gap:8px;align-items:center;margin-top:12px;}
+  .btn{background:var(--accent);color:#0b0b0b;padding:10px 14px;border-radius:10px;border:none;font-weight:700;cursor:pointer;transition:all 0.2s ease}
+  .btn.ghost{background:transparent;color:var(--accent);border:1px solid rgba(255,255,255,0.1);transition:all 0.2s ease} 
+  .btn:hover{transform:scale(1.05)}
+  .summary{background:rgba(255,255,255,0.03);padding:14px;border-radius:10px;color:var(--muted)}
+  .summary h2{margin:0 0 10px 0;color:white;font-size:18px}
+  .line{display:flex;justify-content:space-between;margin:6px 0;font-size:15px}
+  .total{font-size:20px;font-weight:800;color:var(--accent)}
+  .discount-row{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .receipt{margin-top:12px;background:rgba(0,0,0,0.45);padding:10px;border-radius:8px;font-family:monospace;white-space:pre-wrap;color:var(--muted);max-height:240px;overflow:auto}
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);z-index:30}
+  .modal.open{display:flex}
+  .modal-box{background:#0e0e0e;padding:18px;border-radius:10px;min-width:360px;max-width:880px;color:var(--muted)}
+  .price-editor{display:grid;grid-template-columns:1fr 120px;gap:8px;margin-bottom:8px}
+  .footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#aaa;font-size:13px}
+  
+  /* Estilo para o checkbox de parceria */
+  body.parceria-mode {
+    --panel:#001a00;
+    --accent:#00ff00;
+  }
+  body.parceria-mode .left {
+    background: #001a00;
+  }
+  
+  @media(max-width:980px){
+    .grid{grid-template-columns:1fr}
+    .right{order:2;margin-top:12px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <img src="https://calculadoranowaytunning.netlify.app/noway season 4.png" alt="NoWay Tunning Logo" style="height:60px;margin-right:16px;">
+      <div>
+        <h1>Calculadora - NoWay Tunning</h1>
+        <p id="modeText">Modo: Comunidade Geral</p>
+      </div>
+    </div>
+    <div>
+      <button class="btn" id="editPricesBtn">Editar preços</button>
+      <button class="btn ghost" id="resetBtn">Limpar</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="left" id="partsContainer"></div>
+
+    <div class="right">
+      <div class="summary">
+        <h2>Resumo</h2>
+        <div class="line"><span>Subtotal</span><span id="subtotalTxt">R$ 0</span></div>
+        <div class="line total"><span>Total</span><span id="totalTxt">R$ 0</span></div>
+
+        <div class="discount-row">
+          <input type="checkbox" id="parceria">
+          <label for="parceria">Ativar preços de Parceria</label>
+        </div>
+
+        <div style="margin-top:12px;">
+          <button class="btn" id="generateReceipt">Gerar Recibo</button>
+          <button class="btn ghost" id="copyReceipt">Copiar Recibo</button>
+        </div>
+
+        <div class="receipt" id="receiptArea" contenteditable="false">Recibo aparecerá aqui...</div>
+
+        <div class="footer">
+          <small>Dica: use "Editar preços" para customizar valores.</small>
+          <div>
+            <button class="btn ghost" id="exportTxt">Exportar .txt</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- modal editar preços -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3 style="color:white;margin-top:0">Editor de Preços</h3>
+    <p style="margin:6px 0 12px 0;color:#aaa">Edite os preços aqui. O formato é JSON.</p>
+    <textarea id="priceJson" style="width:100%;height:300px;background:#0b0b0b;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:12px;border-radius:8px;font-family:monospace"></textarea>
+    <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn ghost" id="closeModal">Fechar</button>
+      <button class="btn" id="savePrices">Salvar preços</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Tabela de preços COMUNIDADE GERAL (foto azul)
+const pricesComunidade = {
+  "FULL TUNNING": [
+    {"id":"Fulltuning","name":"Full Tunning","price":550000}
+  ],
+  
+  "MELHORIAS DE MOTOR SEPARADAS": [
+    {"id":"motor5","name":"Motor","price":200000},
+    {"id":"freios3","name":"Freios","price":200000},
+    {"id":"trans5","name":"Transmissão","price":200000},
+    {"id":"turbo","name":"Turbo","price":300000}
+  ],
+  
+  "NEON e XENON": [
+    {"id":"neon_app","name":"Aplicação Neon","price":50000},
+    {"id":"xenon_app","name":"Aplicação Xenon","price":50000}
+  ],
+
+  "CORES": [
+    {"id":"Metalica","name":"Metálica","price":50000},
+    {"id":"Metalica2","name":"Metálica Secundária","price":50000},
+    {"id":"Fosco","name":"Fosco","price":60000},
+    {"id":"Fosco2","name":"Fosco Secundária","price":60000},
+    {"id":"Cromado","name":"Cromado","price":90000},
+    {"id":"Cromado2","name":"Cromado Secundária","price":90000},
+    {"id":"Metal","name":"Metal","price":90000},
+    {"id":"Metal2","name":"Metal Secundária","price":90000},
+    {"id":"Perolado","name":"Perolado","price":60000},
+    {"id":"cor_rodas","name":"Cor das Rodas","price":50000},
+    {"id":"fumaca_rodas","name":"Fumaça das Rodas","price":50000}
+  ],
+
+  "ESTÉTICA EXTERNA": [
+    {"id":"aerofolio","name":"Aerofólio","price":100000},
+    {"id":"para_dianteiro","name":"Parachoque Dianteiro","price":50000},
+    {"id":"para_traseiro","name":"Parachoque Traseiro","price":50000},
+    {"id":"saias","name":"Saia Lateral","price":50000},
+    {"id":"escapamento","name":"Escapamento","price":50000},
+    {"id":"chassi_gaiola","name":"Gaiola","price":50000},
+    {"id":"grelha","name":"Grelha","price":50000},
+    {"id":"capo","name":"Capô","price":50000},
+    {"id":"paralama","name":"Para-lamas","price":50000},
+    {"id":"teto","name":"Teto","price":50000},
+    {"id":"retrovisor","name":"Retrovisores","price":50000},
+    {"id":"buzina","name":"Buzina","price":10000},
+    {"id":"suspensao","name":"Suspensão","price":50000},
+    {"id":"rodas","name":"Rodas","price":100000},
+    {"id":"pneu_custom","name":"Pneu Custom","price":50000},
+    {"id":"decal","name":"Decals","price":100000},
+    {"id":"placa","name":"Placa","price":15000},
+    {"id":"vidro_insufilme","name":"Insufilm","price":50000}
+  ],
+
+  "ESTÉTICA INTERNA": [
+    {"id":"interior_enfeites","name":"Enfeites","price":50000},
+    {"id":"interior_painel","name":"Painel","price":50000},
+    {"id":"interior_ponteiros","name":"Ponteiros","price":50000},
+    {"id":"chassi_portas","name":"Portas","price":50000},
+    {"id":"interior_bancos","name":"Bancos","price":50000},
+    {"id":"volante","name":"Volante","price":50000},
+    {"id":"cambio","name":"Câmbio","price":50000},
+    {"id":"placa2","name":"Placa Interior","price":50000},
+    {"id":"som","name":"Som","price":50000},
+    {"id":"mala","name":"Porta Malas","price":50000},
+    {"id":"hidraulica","name":"Hidráulica","price":50000},
+    {"id":"bloco_motor","name":"Bloco de Motor","price":50000},
+    {"id":"filtro_ar","name":"Filtro de Ar","price":50000},
+    {"id":"suporte","name":"Suporte","price":50000},
+    {"id":"capa_farol","name":"Capa de Farol","price":50000},
+    {"id":"antena","name":"Antena","price":50000},
+    {"id":"trim2","name":"Trim","price":50000},
+    {"id":"tanque","name":"Tanque","price":50000}
+  ],
+
+  "BLINDAGEM": [
+    {"id":"blind_full","name":"Blindagem Completa","price":1750000},
+    {"id":"blind_pneu","name":"Blindagem de Pneus","price":20000}
+  ]
+};
+
+// Tabela de preços PARCERIAS (foto verde)
+const pricesParcerias = {
+  "FULL TUNNING": [
+    {"id":"Fulltuning","name":"Full Tunning","price":500000}
+  ],
+  
+  "MELHORIAS DE MOTOR SEPARADAS": [
+    {"id":"motor5","name":"Motor","price":190000},
+    {"id":"freios3","name":"Freios","price":190000},
+    {"id":"trans5","name":"Transmissão","price":190000},
+    {"id":"turbo","name":"Turbo","price":230000}
+  ],
+  
+  "NEON e XENON": [
+    {"id":"neon_app","name":"Aplicação Neon","price":50000},
+    {"id":"xenon_app","name":"Aplicação Xenon","price":50000}
+  ],
+
+  "CORES": [
+    {"id":"Metalica","name":"Metálica","price":50000},
+    {"id":"Metalica2","name":"Metálica Secundária","price":50000},
+    {"id":"Fosco","name":"Fosco","price":50000},
+    {"id":"Fosco2","name":"Fosco Secundária","price":50000},
+    {"id":"Cromado","name":"Cromado","price":80000},
+    {"id":"Cromado2","name":"Cromado Secundária","price":80000},
+    {"id":"Metal","name":"Metal","price":80000},
+    {"id":"Metal2","name":"Metal Secundária","price":80000},
+    {"id":"Perolado","name":"Perolado","price":60000},
+    {"id":"RGB","name":"RGB (FAC)","price":250000},
+    {"id":"cor_rodas","name":"Cor das Rodas","price":50000},
+    {"id":"fumaca_rodas","name":"Fumaça das Rodas","price":50000}
+  ],
+
+  "ESTÉTICA EXTERNA": [
+    {"id":"aerofolio","name":"Aerofólio","price":90000},
+    {"id":"para_dianteiro","name":"Parachoque Dianteiro","price":50000},
+    {"id":"para_traseiro","name":"Parachoque Traseiro","price":50000},
+    {"id":"saias","name":"Saia Lateral","price":50000},
+    {"id":"escapamento","name":"Escapamento","price":50000},
+    {"id":"chassi_gaiola","name":"Gaiola","price":50000},
+    {"id":"grelha","name":"Grelha","price":50000},
+    {"id":"capo","name":"Capô","price":50000},
+    {"id":"paralama","name":"Para-lamas","price":50000},
+    {"id":"teto","name":"Teto","price":50000},
+    {"id":"retrovisor","name":"Retrovisores","price":50000},
+    {"id":"buzina","name":"Buzina","price":10000},
+    {"id":"suspensao","name":"Suspensão","price":50000},
+    {"id":"rodas","name":"Rodas","price":90000},
+    {"id":"pneu_custom","name":"Pneu Custom","price":50000},
+    {"id":"decal","name":"Decals","price":80000},
+    {"id":"placa","name":"Placa","price":10000},
+    {"id":"vidro_insufilme","name":"Insufilm","price":50000}
+  ],
+
+  "ESTÉTICA INTERNA": [
+    {"id":"interior_enfeites","name":"Enfeites","price":50000},
+    {"id":"interior_painel","name":"Painel","price":50000},
+    {"id":"interior_ponteiros","name":"Ponteiros","price":50000},
+    {"id":"chassi_portas","name":"Portas","price":50000},
+    {"id":"interior_bancos","name":"Bancos","price":50000},
+    {"id":"volante","name":"Volante","price":50000},
+    {"id":"cambio","name":"Câmbio","price":50000},
+    {"id":"placa2","name":"Placa Interior","price":50000},
+    {"id":"som","name":"Som","price":50000},
+    {"id":"mala","name":"Porta Malas","price":50000},
+    {"id":"hidraulica","name":"Hidráulica","price":50000},
+    {"id":"bloco_motor","name":"Bloco de Motor","price":50000},
+    {"id":"filtro_ar","name":"Filtro de Ar","price":50000},
+    {"id":"suporte","name":"Suporte","price":50000},
+    {"id":"capa_farol","name":"Capa de Farol","price":50000},
+    {"id":"antena","name":"Antena","price":50000},
+    {"id":"trim2","name":"Trim","price":50000},
+    {"id":"tanque","name":"Tanque","price":50000},
+    {"id":"extras","name":"Extras","price":50000}
+  ],
+
+  "BLINDAGEM": [
+    {"id":"blind_full","name":"Blindagem Completa","price":1650000},
+    {"id":"blind_pneu","name":"Blindagem de Pneus","price":10000}
+  ]
+};
+
+// Estado
+let currentPrices = pricesComunidade;
+let selected = {}; // id -> {cat, name, price, qty}
+let isParceria = false;
+
+const partsContainer = document.getElementById('partsContainer');
+const subtotalTxt = document.getElementById('subtotalTxt');
+const totalTxt = document.getElementById('totalTxt');
+const parceriaChk = document.getElementById('parceria');
+const receiptArea = document.getElementById('receiptArea');
+const modeText = document.getElementById('modeText');
+
+// Helper para formatar moeda
+function formatMoney(v){
+  let s = Math.round(v).toString();
+  let out = '';
+  for(let i=0;i<s.length;i++){
+    let pos = s.length - i;
+    out += s[i];
+    if(pos>1 && pos%3===1) out += '.';
+  }
+  return 'R$ ' + out;
+}
+
+// Renderizar peças
+function renderParts(){
+  partsContainer.innerHTML = '';
+  for(const cat of Object.keys(currentPrices)){
+    const catDiv = document.createElement('div');
+    catDiv.className = 'category';
+    const title = document.createElement('div'); 
+    title.className='cat-title';
+    title.innerHTML = `<h3>${cat}</h3><small style="color:#999">${currentPrices[cat].length} itens</small>`;
+    catDiv.appendChild(title);
+
+    const itemsGrid = document.createElement('div');
+    itemsGrid.className='items';
+    
+    // Header
+    const headerName = document.createElement('div'); 
+    headerName.style.color='#aaa'; 
+    headerName.textContent='Item';
+    const headerPrice = document.createElement('div'); 
+    headerPrice.style.color='#aaa'; 
+    headerPrice.textContent='Preço';
+    const headerQty = document.createElement('div'); 
+    headerQty.style.color='#aaa'; 
+    headerQty.textContent='Qtd';
+    itemsGrid.appendChild(headerName); 
+    itemsGrid.appendChild(headerPrice); 
+    itemsGrid.appendChild(headerQty);
+
+    for(const it of currentPrices[cat]){
+      const id = it.id;
+      
+      // Nome + checkbox
+      const nameDiv = document.createElement('div');
+      const label = document.createElement('label');
+      label.htmlFor = 'chk_'+id;
+      const chk = document.createElement('input');
+      chk.type='checkbox'; 
+      chk.id='chk_'+id; 
+      chk.dataset.cat=cat; 
+      chk.dataset.id=id;
+      chk.checked = Boolean(selected[id]);
+      chk.addEventListener('change', onItemToggle);
+      const span = document.createElement('span'); 
+      span.textContent = it.name;
+      label.appendChild(chk); 
+      label.appendChild(span);
+      nameDiv.appendChild(label);
+
+      // Preço
+      const priceDiv = document.createElement('div'); 
+      priceDiv.className='price'; 
+      priceDiv.textContent = formatMoney(it.price);
+      
+      // Quantidade
+      const qtyDiv = document.createElement('div');
+      const qtyInput = document.createElement('input'); 
+      qtyInput.type='number'; 
+      qtyInput.min=1; 
+      qtyInput.value = selected[id] ? selected[id].qty : 1;
+      qtyInput.className='qty';
+      qtyInput.dataset.id = id; 
+      qtyInput.addEventListener('change', onQtyChange);
+
+      qtyDiv.appendChild(qtyInput);
+      itemsGrid.appendChild(nameDiv);
+      itemsGrid.appendChild(priceDiv);
+      itemsGrid.appendChild(qtyDiv);
+    }
+
+    catDiv.appendChild(itemsGrid);
+    partsContainer.appendChild(catDiv);
+  }
+}
+
+// Toggle de item
+function onItemToggle(e){
+  const chk = e.target;
+  const id = chk.dataset.id;
+  const cat = chk.dataset.cat;
+  
+  if(chk.checked){
+    const it = currentPrices[cat].find(x=>x.id===id);
+    selected[id] = {cat, name:it.name, price:it.price, qty: 1};
+  } else {
+    delete selected[id];
+  }
+  compute();
+}
+
+// Mudança de quantidade
+function onQtyChange(e){
+  const input = e.target;
+  const id = input.dataset.id;
+  let q = parseInt(input.value)||1;
+  if(q<1) q=1;
+  input.value = q;
+  if(selected[id]) selected[id].qty = q;
+  compute();
+}
+
+// Calcular totais
+function compute(){
+  let subtotal = 0;
+  for(const id in selected){
+    subtotal += selected[id].price * (selected[id].qty||1);
+  }
+  
+  subtotalTxt.textContent = formatMoney(subtotal);
+  totalTxt.textContent = formatMoney(subtotal);
+}
+
+// Alternar entre Comunidade e Parceria
+parceriaChk.addEventListener('change', ()=>{
+  isParceria = parceriaChk.checked;
+  
+  if(isParceria){
+    currentPrices = pricesParcerias;
+    document.body.classList.add('parceria-mode');
+    modeText.textContent = 'Modo: Parcerias';
+  } else {
+    currentPrices = pricesComunidade;
+    document.body.classList.remove('parceria-mode');
+    modeText.textContent = 'Modo: Comunidade Geral';
+  }
+  
+  // Atualizar preços dos itens selecionados
+  for(const id in selected){
+    for(const cat of Object.keys(currentPrices)){
+      const item = currentPrices[cat].find(x => x.id === id);
+      if(item){
+        selected[id].price = item.price;
+        break;
+      }
+    }
+  }
+  
+  renderParts();
+  compute();
+});
+
+// Gerar recibo
+function generateReceipt(){
+  const now = new Date();
+  let lines = [];
+  lines.push("=== RECIBO - NOWAY TUNNING ===");
+  lines.push(`Data: ${now.toLocaleString()}`);
+  lines.push(`Modo: ${isParceria ? 'PARCERIAS' : 'COMUNIDADE GERAL'}`);
+  lines.push("");
+  
+  if(Object.keys(selected).length===0){
+    lines.push("[Nenhum item selecionado]");
+  } else {
+    let idx=1;
+    for(const id in selected){
+      const it = selected[id];
+      const line = `${idx}. ${it.name} x${it.qty} — ${formatMoney(it.price * it.qty)}`;
+      lines.push(line);
+      idx++;
+    }
+  }
+  
+  lines.push("");
+  const subtotalVal = Object.values(selected).reduce((s,it)=>s + (it.price * it.qty),0);
+  lines.push(`TOTAL: ${formatMoney(subtotalVal)}`);
+  lines.push("");
+  lines.push("Mecânico: ____________________");
+  lines.push("Cliente: _____________________");
+  lines.push("");
+  lines.push("NoWay Tunning - Fivem Roleplay");
+  
+  receiptArea.innerText = lines.join('\n');
+}
+
+document.getElementById('generateReceipt').addEventListener('click', generateReceipt);
+
+// Copiar recibo
+document.getElementById('copyReceipt').addEventListener('click', async ()=>{
+  const text = receiptArea.innerText || '';
+  try {
+    await navigator.clipboard.writeText(text);
+    alert('Recibo copiado para a área de transferência!');
+  } catch(err){
+    const ta = document.createElement('textarea'); 
+    ta.value = text; 
+    document.body.appendChild(ta);
+    ta.select(); 
+    document.execCommand('copy'); 
+    document.body.removeChild(ta);
+    alert('Recibo copiado!');
+  }
+});
+
+// Reset
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  if(confirm('Limpar toda a seleção?')){
+    selected = {};
+    renderParts();
+    compute();
+    receiptArea.textContent = 'Recibo aparecerá aqui...';
+  }
+});
+
+// Exportar TXT
+document.getElementById('exportTxt').addEventListener('click', ()=>{
+  const text = receiptArea.innerText || 'Recibo vazio';
+  const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'recibo_noway.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+// Modal de edição
+const modal = document.getElementById('modal');
+const editBtn = document.getElementById('editPricesBtn');
+const closeModal = document.getElementById('closeModal');
+const priceJson = document.getElementById('priceJson');
+const savePricesBtn = document.getElementById('savePrices');
+
+editBtn.addEventListener('click', ()=>{
+  const pass = prompt("Digite a senha para editar preços:");
+  if(pass === "ryoikidev"){
+    priceJson.value = JSON.stringify(isParceria ? pricesParcerias : pricesComunidade, null, 2);
+    modal.classList.add('open');
+  } else {
+    alert("Senha incorreta! Acesso negado.");
+  }
+});
+
+closeModal.addEventListener('click', ()=> modal.classList.remove('open'));
+
+savePricesBtn.addEventListener('click', ()=>{
+  try {
+    const parsed = JSON.parse(priceJson.value);
+    if(typeof parsed !== 'object') throw new Error('Formato inválido');
+    
+    if(isParceria){
+      Object.assign(pricesParcerias, parsed);
+      currentPrices = pricesParcerias;
+    } else {
+      Object.assign(pricesComunidade, parsed);
+      currentPrices = pricesComunidade;
+    }
+    
+    selected = {};
+    renderParts();
+    compute();
+    modal.classList.remove('open');
+    alert('Preços atualizados com sucesso!');
+  } catch(err){
+    alert('Erro ao salvar preços. Verifique o JSON.\n' + err.message);
+  }
+});
+
+// Inicialização
+renderParts();
+compute();
+</script>
+</body>
+</html>
